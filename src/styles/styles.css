@@ -221,6 +221,38 @@ body { background: var(--mdr-bg); color: var(--mdr-fg); font: 14px/1.5 var(--mdr
 .mdr-scope { font-size: 12px; color: var(--mdr-muted); }
 .mdr-section-gap { margin-top: 16px; }
 
+/* Ranplan changes (2026, 0.2.2): selected card, previous/next, picture zoom, prototype viewer. */
+.mdr-thread.is-selected { background: var(--mdr-selected); box-shadow: inset 3px 0 0 var(--mdr-accent); }
+.mdr-thread-head-right { display: inline-flex; align-items: center; gap: 10px; }
+.mdr-panel-head-actions, .mdr-step { display: inline-flex; align-items: center; gap: 2px; }
+.mdr-step .mdr-icon-btn { font-size: 16px; }
+.mdr-icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+.mdr-imgwrap { position: relative; display: inline-block; max-width: 100%; }
+.mdr-zoom {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 4px; cursor: zoom-in;
+  border: 1px solid var(--mdr-border); background: var(--mdr-bg); color: inherit; font-size: 16px; line-height: 1;
+  opacity: 0; transition: opacity 0.15s;
+}
+.mdr-imgwrap:hover .mdr-zoom, .mdr-zoom:focus { opacity: 0.95; }
+
+.mdr-overlay { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; }
+.mdr-lightbox-bar { display: flex; gap: 16px; align-items: center; padding: 8px 12px; background: var(--mdr-bg); font-size: 13px; }
+.mdr-lightbox-bar span:first-child { flex: 1; }
+.mdr-lightbox-body { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mdr-lightbox-body img { max-width: 100%; max-height: 100%; cursor: zoom-in; background: #fff; }
+.mdr-lightbox-body.is-actual { align-items: flex-start; justify-content: flex-start; }
+.mdr-lightbox-body.is-actual img { max-width: none; max-height: none; cursor: zoom-out; }
+
+.mdr-viewer { margin: 24px; flex: 1; display: flex; flex-direction: column; background: var(--mdr-bg); border-radius: var(--mdr-radius); overflow: hidden; }
+.mdr-viewer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--mdr-border); }
+.mdr-viewer-title { display: flex; flex-direction: column; min-width: 0; }
+.mdr-viewer-title .mdr-muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdr-viewer-actions { display: inline-flex; gap: 6px; align-items: center; }
+.mdr-viewer-note { padding: 6px 12px; font-size: 12px; color: var(--mdr-muted); border-bottom: 1px solid var(--mdr-border); }
+.mdr-viewer-note.mdr-warn { color: #8a5300; }
+.mdr-viewer-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+
 .mdr-empty { padding: 48px 24px; text-align: center; color: var(--mdr-muted); }
 .mdr-error { color: #d13438; }
 .mdr-muted { color: var(--mdr-muted); font-size: 13px; }

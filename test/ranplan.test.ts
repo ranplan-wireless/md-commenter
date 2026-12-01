@@ -6,6 +6,8 @@ import createDOMPurify from "dompurify";
 import { FIRST_ITERATION, threadReadIterations, toReviewThreads } from "../src/services/threadSplit.ts";
 import { sanitizeHtml } from "../src/markdown/sanitize.ts";
 import { createRenderer } from "../src/markdown/sourceMap.ts";
+import { orderThreads, stepThread } from "../src/services/reviewNav.ts";
+import { buildPrototypeDoc, isPrototypeLink } from "../src/services/prototype.ts";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -142,10 +144,111 @@ test("the whole card jumps to its block, but not from its own controls or a text
 test("a card with an open reply, edit or delete box doesn't jump, so a draft isn't lost", () => {
   assert.match(src("src/components/ThreadView.tsx"), /if \(replying \|\| editingId !== undefined \|\| confirmingId !== undefined\) return;/);
 });
-test("a jump centres and flashes the block, and closing returns to the card", () => {
+test("a jump centres and flashes the block, and closing the block view returns to the selected card", () => {
   assert.match(src("src/components/MarkdownPreview.tsx"), /block: "center"/);
-  assert.match(src("src/components/CommentPanel.tsx"), /data-thread-id="\$\{returnToThreadId\}"/);
+  assert.match(src("src/components/CommentPanel.tsx"), /data-thread-id="\$\{selectedThreadId\}"/);
   assert.match(src("src/styles/styles.css"), /@keyframes mdr-flash/);
 });
 
+// ---- 0.2.2: the list stays; previous / next ---------------------------------------------------
+const th = (id: number, startLine: number, endLine = startLine, scope = "line") => ({ id, startLine, endLine, scope }) as any;
+const ordered = orderThreads([th(5, 40), th(2, 10, 12), th(9, 10, 11), th(3, 1, 1, "pr"), th(7, 25)]);
+
+test("comments are ordered by their place in the file, and threads not on a line are left out", () => {
+  assert.deepEqual(ordered.map((x) => x.id), [9, 2, 7, 5]);
+});
+test("next and previous step from the selected comment, and stop at both ends", () => {
+  assert.equal(stepThread(ordered, 1, 2)?.id, 7);
+  assert.equal(stepThread(ordered, -1, 2)?.id, 9);
+  assert.equal(stepThread(ordered, -1, 9), undefined);
+  assert.equal(stepThread(ordered, 1, 5), undefined);
+});
+test("with nothing selected, next starts at the first comment", () => {
+  assert.equal(stepThread(ordered, 1, null)?.id, 9);
+});
+test("in the block view, next and previous go to the nearest comment outside the open block", () => {
+  assert.equal(stepThread(ordered, 1, null, { startLine: 10, endLine: 12 })?.id, 7);
+  assert.equal(stepThread(ordered, -1, null, { startLine: 25, endLine: 25 })?.id, 2);
+  assert.equal(stepThread(ordered, -1, null, { startLine: 10, endLine: 12 }), undefined);
+});
+test("a click on a card in the list selects it without opening the block view", () => {
+  const app = src("src/components/App.tsx");
+  assert.match(app, /if \(pick\) setPick\(blockOf\(th\)\);\s*else setSelectedId\(th\.id\);/);
+  assert.match(src("src/components/ThreadView.tsx"), /selected && onOpenBlock/);
+});
+test("Alt+Up and Alt+Down step through comments, but not while typing", () => {
+  const app = src("src/components/App.tsx");
+  assert.match(app, /e\.altKey/);
+  assert.match(app, /tag === "TEXTAREA" \|\| tag === "INPUT"/);
+});
+
+// ---- 0.2.2: prototypes ---------------------------------------------------------------------------
+test("only repo-relative .html links open in the prototype viewer", () => {
+  assert.equal(isPrototypeLink("mockups/02-proposed.html"), true);
+  assert.equal(isPrototypeLink("../x/page.htm#tab2"), true);
+  assert.equal(isPrototypeLink("https://example.com/a.html"), false);
+  assert.equal(isPrototypeLink("design.md"), false);
+});
+
+const enc = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+const REPO: Record<string, string> = {
+  "/designs/1-x/mockups/proto.html":
+    '<!DOCTYPE html><html><head><base href="https://evil.example/"><link rel="stylesheet" href="style.css">' +
+    '<script src="app.js"></script><script src="https://cdn.example/lib.js"></script></head><body>' +
+    '<img src="pic.png"><a href="02-next.html">Next</a><a href="https://example.com">out</a>' +
+    '<img src="gone.png"></body></html>',
+  "/designs/1-x/mockups/style.css": "body{background:url('bg.png')} .a{color:red}",
+  "/designs/1-x/mockups/app.js": "document.body.dataset.ok='1';",
+  "/designs/1-x/mockups/pic.png": "PNG",
+  "/designs/1-x/mockups/bg.png": "BG"
+};
+const loader = {
+  text: async (p: string) => {
+    if (!(p in REPO)) throw new Error("404 " + p);
+    return REPO[p];
+  },
+  bytes: async (p: string) => {
+    if (!(p in REPO)) throw new Error("404 " + p);
+    return enc(REPO[p]);
+  }
+};
+// (No top-level await: the test runner compiles to CommonJS.)
+buildPrototypeDoc("/designs/1-x/mockups/proto.html", loader, new (new JSDOM("").window.DOMParser)()).then((built) => {
+const page = new JSDOM(built.html).window.document;
+
+test("the prototype's stylesheet, script and pictures are read from the PR and inlined", () => {
+  assert.equal(page.querySelector('link[rel="stylesheet"]'), null);
+  assert.match(page.querySelector("style")!.textContent!, /\.a\{color:red\}/);
+  assert.match(page.querySelector("style")!.textContent!, /url\("data:image\/png;base64,/);
+  assert.ok([...page.querySelectorAll("script")].some((s) => s.textContent === "document.body.dataset.ok='1';"));
+  assert.match(page.querySelector("img")!.getAttribute("src")!, /^data:image\/png;base64,/);
+});
+test("the prototype can't reach the network: a blocking policy comes first and <base> is removed", () => {
+  const meta = page.head.firstElementChild!;
+  assert.equal(meta.getAttribute("http-equiv"), "Content-Security-Policy");
+  assert.match(meta.getAttribute("content")!, /default-src 'none'/);
+  assert.doesNotMatch(meta.getAttribute("content")!, /connect-src|https?:/);
+  assert.equal(page.querySelector("base"), null);
+});
+test("links to other prototype pages are routed back to the viewer; files not found are listed", () => {
+  const a = page.querySelector("a[data-mdr-page]")!;
+  assert.equal(a.getAttribute("data-mdr-page"), "/designs/1-x/mockups/02-next.html");
+  assert.equal(a.getAttribute("href"), "#");
+  assert.deepEqual(built.missing, ["/designs/1-x/mockups/gone.png"]);
+});
+test("the viewer's frame may run scripts but has no same-origin access, and trusts only its own frame's messages", () => {
+  const viewer = src("src/components/PrototypeViewer.tsx");
+  assert.match(viewer, /sandbox="allow-scripts allow-modals"/);
+  assert.doesNotMatch(viewer, /allow-same-origin|allow-top-navigation|allow-popups/);
+  assert.match(viewer, /e\.source !== frameRef\.current\?\.contentWindow/);
+});
+test("pictures get a zoom button that opens them full size", () => {
+  assert.match(src("src/components/MarkdownPreview.tsx"), /mdr-zoom/);
+  assert.match(src("src/components/App.tsx"), /<Lightbox /);
+});
+
 console.log(`\n${passed} tests passed`);
+}).catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

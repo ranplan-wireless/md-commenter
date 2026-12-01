@@ -76,7 +76,26 @@ const en = {
   statusWontFix: "Won't fix",
   statusClosed: "Closed",
   statusByDesign: "By design",
-  statusPending: "Pending"
+  statusPending: "Pending",
+  // 0.2.2: list navigation, pictures, prototypes
+  prevComment: "Previous comment (Alt+↑)",
+  nextComment: "Next comment (Alt+↓)",
+  noPrevComment: "This is the first comment.",
+  noNextComment: "This is the last comment.",
+  backToList: "Back to all comments (Esc)",
+  commentHere: "Comment on these lines",
+  commentHereTitle: "Open these lines to add a new comment",
+  zoomImage: "Open the picture full size",
+  zoomFit: "Click the picture for real size",
+  zoomActual: "Click the picture to fit the window",
+  prototypeTitle: "Prototype: {path}",
+  prototypeLoading: "Loading the prototype…",
+  prototypeFailed: "Could not load the prototype: {message}",
+  prototypeNote:
+    "Running a page from this pull request. It can't reach Azure DevOps or the network. To comment, close it and comment on the line that links it.",
+  prototypeMissing: "Not loaded: {files}",
+  prototypeRestart: "Restart",
+  prototypeBack: "Back to the first page"
 };
 
 const es: typeof en = {
@@ -144,7 +163,25 @@ const es: typeof en = {
   statusWontFix: "No se corregirá",
   statusClosed: "Cerrado",
   statusByDesign: "Por diseño",
-  statusPending: "Pendiente"
+  statusPending: "Pendiente",
+  prevComment: "Comentario anterior (Alt+↑)",
+  nextComment: "Comentario siguiente (Alt+↓)",
+  noPrevComment: "Este es el primer comentario.",
+  noNextComment: "Este es el último comentario.",
+  backToList: "Volver a todos los comentarios (Esc)",
+  commentHere: "Comentar estas líneas",
+  commentHereTitle: "Abrir estas líneas para añadir un comentario nuevo",
+  zoomImage: "Abrir la imagen a tamaño completo",
+  zoomFit: "Haz clic en la imagen para verla a tamaño real",
+  zoomActual: "Haz clic en la imagen para ajustarla a la ventana",
+  prototypeTitle: "Prototipo: {path}",
+  prototypeLoading: "Cargando el prototipo…",
+  prototypeFailed: "No se pudo cargar el prototipo: {message}",
+  prototypeNote:
+    "Se está ejecutando una página de este Pull Request. No puede acceder a Azure DevOps ni a la red. Para comentar, ciérrala y comenta en la línea que la enlaza.",
+  prototypeMissing: "No cargado: {files}",
+  prototypeRestart: "Reiniciar",
+  prototypeBack: "Volver a la primera página"
 };
 
 export type I18nKey = keyof typeof en;

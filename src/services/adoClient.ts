@@ -153,6 +153,11 @@ const MIME: Record<string, string> = {
   svg: "image/svg+xml", webp: "image/webp", bmp: "image/bmp", ico: "image/x-icon"
 };
 
+/** Ranplan change (2026, 0.2.2): raw bytes of a file at the PR's latest source commit (for the prototype viewer). */
+export function getFileBytes(ctx: PrContext, path: string): Promise<ArrayBuffer> {
+  return git().getItemContent(ctx.repositoryId, path, ctx.project, undefined, undefined, false, false, false, atCommit(ctx.commitId), true);
+}
+
 /** Repo images need auth, so <img src> can't load them directly; fetch and hand back a blob URL. */
 export async function getImageObjectUrl(ctx: PrContext, path: string): Promise<string> {
   const buffer = await git().getItemContent(ctx.repositoryId, path, ctx.project, undefined, undefined, false, false, false, atCommit(ctx.commitId), true);

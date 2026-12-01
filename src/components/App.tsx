@@ -2,12 +2,19 @@
 // Refresh re-reads the PR and keeps the open file; the document HTML is sanitised; threads not
 // on a current line go to their own list; edit/delete of own comments. 0.2.1: a jump from the
 // comment list centres and flashes the block, and closing the block view returns to that card.
+// 0.2.2: a click on a card selects it and jumps to its block, keeping the full list; previous/next
+// (buttons, Alt+Up/Down) step through the comments in document order; pictures open at full size;
+// links to .html files in the PR run in the prototype viewer.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeAnchor, resolveRepoPath, splitLines } from "../markdown/sourceMap";
 import { md } from "../markdown/renderer";
 import { sanitizeHtml } from "../markdown/sanitize";
 import { MdFile, openInFilesTab, ReviewThread } from "../services/adoClient";
+import { orderThreads, stepThread } from "../services/reviewNav";
+import { isPrototypeLink } from "../services/prototype";
 import { BlockPick, MarkdownPreview } from "./MarkdownPreview";
+import { Lightbox } from "./Lightbox";
+import { PrototypeViewer } from "./PrototypeViewer";
 import { isOpen } from "./ThreadView";
 import { CommentPanel } from "./CommentPanel";
 import { FileList } from "./FileList";
@@ -71,13 +78,25 @@ export function App() {
   const { posting, submit, reply, changeStatus, editComment, removeComment } = useThreadActions(ctx, reload, flash);
 
   const [pick, setPick] = useState<PickState | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  const [prototype, setPrototype] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [showResolved, setShowResolved] = useState(false);
   const draftRef = useRef<HTMLTextAreaElement>(null);
 
   // Clear the selection whenever the file (or context) changes.
-  useEffect(() => setPick(null), [ctx, file]);
-  useEscapeKey(useCallback(() => setPick(null), []));
+  useEffect(() => {
+    setPick(null);
+    setSelectedId(null);
+  }, [ctx, file]);
+  // Esc closes the block view first, then clears the selected card. (The viewers close themselves.)
+  const onEscape = useCallback(() => {
+    if (zoom || prototype) return;
+    if (pick) setPick(null);
+    else setSelectedId(null);
+  }, [zoom, prototype, pick]);
+  useEscapeKey(onEscape);
 
   const left = usePanel("mdr.left", 230, 150, 480, "left");
   const right = usePanel("mdr.right", 360, 260, 640, "right");
@@ -85,8 +104,9 @@ export function App() {
   const lines = useMemo(() => splitLines(text), [text]);
   const html = useMemo(() => sanitizeHtml(md.render(text)), [text]);
   const lineThreads = useMemo(() => threads.filter((th) => th.scope === "line"), [threads]);
+  // In document order, so the list and previous/next follow the file.
   const visibleThreads = useMemo(
-    () => (showResolved ? lineThreads : lineThreads.filter((th) => isOpen(th.status))),
+    () => orderThreads(showResolved ? lineThreads : lineThreads.filter((th) => isOpen(th.status))),
     [lineThreads, showResolved]
   );
   const looseThreads = useMemo(
@@ -104,7 +124,7 @@ export function App() {
   );
 
   const onPick = (p: BlockPick) => {
-    setReturnTo(null); // picked in the document, not from the list
+    setSelectedId(null); // picked in the document, not from the list
     const anchor = computeAnchor(lines, p.startLine, p.endLine, p.selectedText);
     setPick({ startLine: p.startLine, endLine: p.endLine, anchor });
     window.setTimeout(() => draftRef.current?.focus(), 0);
@@ -112,20 +132,73 @@ export function App() {
 
   const onRelativeLink = (href: string) => {
     if (!file || !href || href.startsWith("#")) return;
+    if (isPrototypeLink(href)) {
+      setPrototype(resolveRepoPath(file.path, href));
+      return;
+    }
     const target = files.find((f) => f.path === resolveRepoPath(file.path, href));
     if (target) setFile(target);
     else flash(t("linkNotInPr"));
   };
 
-  // A jump from the comment list: centre and flash the block, and remember the card so closing the
-  // block view brings the list back to it.
+  // A jump to a thread: centre and flash its block. From the list the list stays and the card is
+  // selected; inside the block view the block view moves to the thread's lines.
   const [reveal, setReveal] = useState(0);
-  const [returnTo, setReturnTo] = useState<number | null>(null);
+  const blockOf = (th: ReviewThread): PickState => ({
+    startLine: th.startLine,
+    endLine: th.endLine,
+    anchor: computeAnchor(lines, th.startLine, th.endLine)
+  });
   const focusThread = (th: ReviewThread) => {
-    setPick({ startLine: th.startLine, endLine: th.endLine, anchor: computeAnchor(lines, th.startLine, th.endLine) });
+    if (pick) setPick(blockOf(th));
+    else setSelectedId(th.id);
     setReveal((n) => n + 1);
-    if (!pick) setReturnTo(th.id);
   };
+  const openBlock = (th: ReviewThread) => {
+    setSelectedId(th.id);
+    setPick(blockOf(th));
+    setReveal((n) => n + 1);
+    window.setTimeout(() => draftRef.current?.focus(), 0);
+  };
+
+  // Previous / next comment, in document order.
+  const block = pick ? { startLine: pick.anchor.startLine, endLine: pick.anchor.endLine } : null;
+  const position = pick ? null : selectedId;
+  const canStep = {
+    prev: !!stepThread(visibleThreads, -1, position, block) && (position != null || !!block),
+    next: !!stepThread(visibleThreads, 1, position, block)
+  };
+  const step = (dir: 1 | -1) => {
+    if (zoom || prototype) return; // a viewer is open on top
+    const target = stepThread(visibleThreads, dir, position, block);
+    if (!target) {
+      flash(t(dir === 1 ? "noNextComment" : "noPrevComment"));
+      return;
+    }
+    setSelectedId(target.id);
+    if (pick) setPick(blockOf(target));
+    setReveal((n) => n + 1);
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      e.preventDefault();
+      stepRef.current(e.key === "ArrowDown" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const selectedThread = selectedId != null ? visibleThreads.find((th) => th.id === selectedId) : undefined;
+  const highlighted = pick
+    ? { startLine: pick.anchor.startLine, endLine: pick.anchor.endLine }
+    : selectedThread
+      ? { startLine: selectedThread.startLine, endLine: selectedThread.endLine }
+      : null;
 
   const onSubmit = async () => {
     if (!file || !pick || !draft.trim()) return;
@@ -179,11 +252,12 @@ export function App() {
             threads={visibleThreads}
             addedLines={addedLines}
             removedLines={removedLines}
-            selected={pick ? { startLine: pick.anchor.startLine, endLine: pick.anchor.endLine } : null}
+            selected={highlighted}
             reveal={reveal}
             onPick={onPick}
             onRelativeLink={onRelativeLink}
             resolveImage={resolveImage}
+            onZoom={(src, alt) => setZoom({ src, alt })}
           />
         )}
       </main>
@@ -209,10 +283,14 @@ export function App() {
         onEdit={editComment}
         onDelete={removeComment}
         onFocus={focusThread}
-        returnToThreadId={returnTo}
-        onReturned={() => setReturnTo(null)}
+        selectedThreadId={selectedId}
+        onOpenBlock={openBlock}
+        onStep={step}
+        canStep={canStep}
       />
 
+      {zoom && <Lightbox src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} />}
+      {prototype && ctx && <PrototypeViewer ctx={ctx} path={prototype} onClose={() => setPrototype(null)} />}
       {toast && <div className="mdr-toast">{toast}</div>}
     </div>
   );

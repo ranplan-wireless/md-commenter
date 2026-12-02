@@ -1,6 +1,7 @@
 // Ranplan changes (2026): comment HTML goes through sanitizeHtml; the author can edit or delete
 // their own comments; threads not on a current line show where they sit instead of a line link.
 // 0.2.1: the whole card (not only the line label) jumps to its block.
+// 0.2.2: a selected card is marked, and offers "Comment on these lines" to open the block view.
 import React, { useState } from "react";
 import { CommentThreadStatus } from "azure-devops-extension-api/Git/Git";
 import { ReviewThread } from "../services/adoClient";
@@ -42,9 +43,13 @@ interface Props {
   onEdit(threadId: number, commentId: number, text: string): Promise<boolean>;
   onDelete(threadId: number, commentId: number): Promise<void>;
   onFocus?(thread: ReviewThread): void;
+  /** 0.2.2: the card picked in the list (by a click or by previous/next). */
+  selected?: boolean;
+  /** 0.2.2: opens the block view on this thread's lines, to add a new comment there. */
+  onOpenBlock?(thread: ReviewThread): void;
 }
 
-export function ThreadView({ thread, userId, onReply, onStatus, onEdit, onDelete, onFocus }: Props) {
+export function ThreadView({ thread, userId, onReply, onStatus, onEdit, onDelete, onFocus, selected, onOpenBlock }: Props) {
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +107,7 @@ export function ThreadView({ thread, userId, onReply, onStatus, onEdit, onDelete
 
   return (
     <div
-      className={`mdr-thread ${open ? "is-open" : "is-closed"}${canFocus ? " is-clickable" : ""}`}
+      className={`mdr-thread ${open ? "is-open" : "is-closed"}${canFocus ? " is-clickable" : ""}${selected ? " is-selected" : ""}`}
       data-thread-id={thread.id}
       onClick={onCardClick}
     >
@@ -114,7 +119,14 @@ export function ThreadView({ thread, userId, onReply, onStatus, onEdit, onDelete
         ) : (
           <span className="mdr-scope">{scopeLabel(thread)}</span>
         )}
-        <span className={`mdr-pill ${open ? "pill-open" : "pill-closed"}`}>{statusLabel(thread.status)}</span>
+        <span className="mdr-thread-head-right">
+          {selected && onOpenBlock && thread.scope === "line" && (
+            <button className="mdr-link" onClick={() => onOpenBlock(thread)} title={t("commentHereTitle")}>
+              {t("commentHere")}
+            </button>
+          )}
+          <span className={`mdr-pill ${open ? "pill-open" : "pill-closed"}`}>{statusLabel(thread.status)}</span>
+        </span>
       </div>
 
       {thread.comments.map((c) => {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { END_ATTR, START_ATTR } from "../markdown/sourceMap";
 import { RemovedSegment } from "../markdown/diff";
 import { ReviewThread } from "../services/adoClient";
+import { t } from "../i18n";
 
 export interface BlockPick {
   startLine: number;
@@ -22,6 +23,8 @@ interface Props {
   onPick(pick: BlockPick): void;
   onRelativeLink(href: string): void;
   resolveImage(src: string): Promise<string>;
+  /** 0.2.2: open a picture at full size (from the zoom button on each repo picture). */
+  onZoom?(src: string, alt: string): void;
 }
 
 const BLOCK_SELECTOR = `[${START_ATTR}]`;
@@ -71,7 +74,7 @@ function topLevelBlockForLine(root: HTMLElement, line: number): HTMLElement | nu
   return el;
 }
 
-export function MarkdownPreview({ html, threads, addedLines, removedLines, selected, reveal, onPick, onRelativeLink, resolveImage }: Props) {
+export function MarkdownPreview({ html, threads, addedLines, removedLines, selected, reveal, onPick, onRelativeLink, resolveImage, onZoom }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<HTMLElement | null>(null);
 
@@ -83,6 +86,21 @@ export function MarkdownPreview({ html, threads, addedLines, removedLines, selec
     root.querySelectorAll<HTMLImageElement>("img[data-repo-src]").forEach((img) => {
       const src = img.getAttribute("data-repo-src")!;
       img.classList.add("mdr-img-loading");
+      // Ranplan change (2026, 0.2.2): a zoom button on each picture; a click elsewhere on it still
+      // picks its block for a comment.
+      if (onZoom && !img.parentElement?.classList.contains("mdr-imgwrap")) {
+        const wrap = document.createElement("span");
+        wrap.className = "mdr-imgwrap";
+        img.replaceWith(wrap);
+        wrap.appendChild(img);
+        const zoom = document.createElement("button");
+        zoom.type = "button";
+        zoom.className = "mdr-zoom";
+        zoom.title = t("zoomImage");
+        zoom.setAttribute("aria-label", t("zoomImage"));
+        zoom.textContent = "⤢";
+        wrap.appendChild(zoom);
+      }
       resolveImage(src)
         .then((url) => {
           if (!cancelled) img.src = url;
@@ -204,6 +222,13 @@ export function MarkdownPreview({ html, threads, addedLines, removedLines, selec
 
   const onClick = (e: React.MouseEvent) => {
     const root = rootRef.current!;
+    const zoom = (e.target as Element).closest?.(".mdr-zoom");
+    if (zoom) {
+      e.preventDefault();
+      const img = zoom.parentElement?.querySelector("img");
+      if (img?.src && onZoom) onZoom(img.src, img.alt);
+      return;
+    }
     const anchor = (e.target as Element).closest?.("a");
     if (anchor) {
       if (anchor.getAttribute("data-relative-link")) {

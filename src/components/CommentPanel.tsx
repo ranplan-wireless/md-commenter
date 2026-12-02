@@ -1,6 +1,8 @@
 // Ranplan changes (2026): a "Not on a line" section lists whole-PR, whole-file and removed-line
 // threads; edit/delete handlers and the user id are passed to each thread. 0.2.1: closing the block
-// view after a jump scrolls the list back to the card it started from.
+// view after a jump scrolls the list back to the card it started from. 0.2.2: clicking a card keeps
+// the full list (the card is marked as selected); previous/next buttons step through the comments,
+// in the list and in the block view; "Comment on these lines" on a selected card opens the block view.
 import React, { Ref, useEffect, useRef } from "react";
 import { flash } from "./MarkdownPreview";
 import { CommentThreadStatus } from "azure-devops-extension-api/Git/Git";
@@ -30,29 +32,41 @@ interface Props {
   onEdit(threadId: number, commentId: number, text: string): Promise<boolean>;
   onDelete(threadId: number, commentId: number): Promise<void>;
   onFocus(thread: ReviewThread): void;
-  /** The card a jump started from; when the block view closes, the list scrolls back to it. */
-  returnToThreadId?: number | null;
-  onReturned?(): void;
+  /** The card selected in the list; it is marked, and kept in view. */
+  selectedThreadId?: number | null;
+  onOpenBlock(thread: ReviewThread): void;
+  onStep(dir: 1 | -1): void;
+  canStep: { prev: boolean; next: boolean };
+}
+
+function StepButtons({ onStep, canStep }: Pick<Props, "onStep" | "canStep">) {
+  return (
+    <span className="mdr-step">
+      <button className="mdr-icon-btn" onClick={() => onStep(-1)} disabled={!canStep.prev} title={t("prevComment")}>↑</button>
+      <button className="mdr-icon-btn" onClick={() => onStep(1)} disabled={!canStep.next} title={t("nextComment")}>↓</button>
+    </span>
+  );
 }
 
 /** Right panel: either the picked block (excerpt + its threads + a new-comment draft) or the file's full thread list. */
 export function CommentPanel({
   pick, lines, pickThreads, visibleThreads, looseThreads, showResolved, userId,
   draft, posting, draftRef, onClosePick, onDraftChange, onSubmit, onReply, onStatus, onEdit, onDelete, onFocus,
-  returnToThreadId, onReturned
+  selectedThreadId, onOpenBlock, onStep, canStep
 }: Props) {
   const panelRef = useRef<HTMLElement>(null);
+  const hadPick = useRef(false);
 
-  // Back in the list after a jump: bring the card that started it into view.
+  // In the list, keep the selected card in view; coming back from the block view, also flash it.
   useEffect(() => {
-    if (pick || !returnToThreadId) return;
-    const card = panelRef.current?.querySelector<HTMLElement>(`[data-thread-id="${returnToThreadId}"]`);
-    if (card) {
-      card.scrollIntoView({ block: "center" });
-      flash(card);
-    }
-    onReturned?.();
-  }, [pick, returnToThreadId]);
+    const back = hadPick.current && !pick;
+    hadPick.current = !!pick;
+    if (pick || selectedThreadId == null) return;
+    const card = panelRef.current?.querySelector<HTMLElement>(`[data-thread-id="${selectedThreadId}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: back ? "center" : "nearest", behavior: "smooth" });
+    if (back) flash(card);
+  }, [pick, selectedThreadId]);
 
   const threadView = (thread: ReviewThread) => (
     <ThreadView
@@ -64,6 +78,8 @@ export function CommentPanel({
       onEdit={onEdit}
       onDelete={onDelete}
       onFocus={onFocus}
+      selected={!pick && thread.id === selectedThreadId}
+      onOpenBlock={pick ? undefined : onOpenBlock}
     />
   );
 
@@ -77,7 +93,10 @@ export function CommentPanel({
                 ? t("line", { line: pick.anchor.startLine })
                 : t("lines", { start: pick.anchor.startLine, end: pick.anchor.endLine })}
             </div>
-            <button className="mdr-icon-btn" onClick={onClosePick} title={t("close")}>×</button>
+            <span className="mdr-panel-head-actions">
+              <StepButtons onStep={onStep} canStep={canStep} />
+              <button className="mdr-icon-btn" onClick={onClosePick} title={t("backToList")}>×</button>
+            </span>
           </div>
           <Excerpt lines={lines} anchor={pick.anchor} />
           {pickThreads.map(threadView)}
@@ -100,7 +119,10 @@ export function CommentPanel({
         </>
       ) : (
         <>
-          <div className="mdr-section-title">{t("fileComments", { count: visibleThreads.length })}</div>
+          <div className="mdr-panel-head">
+            <div className="mdr-section-title">{t("fileComments", { count: visibleThreads.length })}</div>
+            {visibleThreads.length > 0 && <StepButtons onStep={onStep} canStep={canStep} />}
+          </div>
           {visibleThreads.length === 0 && <div className="mdr-muted">{t("noComments", { scope: showResolved ? "" : t("scopeActive") })}</div>}
           {visibleThreads.map(threadView)}
           {looseThreads.length > 0 && (

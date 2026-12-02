@@ -1,8 +1,10 @@
 // Ranplan change (2026, 0.2.2): runs an HTML mock-up from the pull request so reviewers can click
 // through it. The page and the files it uses (stylesheets, scripts, images) are read from the PR and
 // put into one self-contained document. The viewer shows it in a sandboxed frame with no same-origin
-// access, and the policy injected here blocks every network request, so the page can run its own
-// scripts but cannot reach Azure DevOps, the reviewer's sign-in or anything else.
+// access, so the page can run its own scripts but cannot read Azure DevOps or the reviewer's sign-in.
+// The policy injected here blocks fetches, outside scripts, styles and pictures; the tab page's own
+// frame-src 'none' (webpack.config.js) stops the frame navigating to an outside address. Neither stops
+// a DNS lookup (e.g. <link rel="dns-prefetch">), so this is not a promise of no network at all.
 import { resolveRepoPath } from "../markdown/sourceMap";
 
 export interface PrototypeLoader {
@@ -10,7 +12,7 @@ export interface PrototypeLoader {
   bytes(path: string): Promise<ArrayBuffer>;
 }
 
-/** Blocks all network access; allows the page's own inline styles, scripts, and data: images and fonts. */
+/** Blocks requests the page makes (fetch, scripts, styles, pictures, forms); allows its own inline styles, scripts, and data: images and fonts. */
 export const PROTOTYPE_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
   "font-src data:; media-src data: blob:; form-action 'none'";

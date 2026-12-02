@@ -40,7 +40,11 @@ const FILES: Record<string, string> = {
     "",
     "Ver también [la guía de despliegue](./deploy.md) y [EF Core](https://learn.microsoft.com/ef/core/)."
   ].join("\n"),
-  "/docs/deploy.md": ["# Despliegue", "", "1. Construir imágenes Docker", "2. Publicar en Linode", "3. Ejecutar migraciones"].join("\n"),
+  "/docs/deploy.md": ["# Despliegue", "", "1. Construir imágenes Docker", "2. Publicar en Linode", "3. Ejecutar migraciones", "", "[Probar el prototipo](./mockups/prototype.html)"].join("\n"),
+  // Ranplan change (2026, 0.2.2): a two-page prototype for the viewer.
+  "/docs/mockups/prototype.html": `<!DOCTYPE html><html><head><link rel="stylesheet" href="proto.css"></head><body><h1>Prototipo</h1><button onclick="alert('Hola')">Abrir diálogo</button> <a href="page2.html">Página 2</a></body></html>`,
+  "/docs/mockups/page2.html": `<!DOCTYPE html><html><head><link rel="stylesheet" href="proto.css"></head><body><h1>Página 2</h1><a href="prototype.html">Volver</a></body></html>`,
+  "/docs/mockups/proto.css": "body { font-family: sans-serif; padding: 16px; } h1 { color: #0078d4; }",
   "/README.md": ["# Proyecto", "", "Resumen corto del repo."].join("\n")
 };
 
@@ -175,6 +179,12 @@ export async function listMarkdownFiles(): Promise<MdFile[]> {
 
 export async function getFileText(_ctx: PrContext, path: string): Promise<string> {
   return delay(FILES[path] ?? "");
+}
+
+// Ranplan change (2026, 0.2.2): bytes of a mock file, for the prototype viewer's pictures and fonts.
+export async function getFileBytes(_ctx: PrContext, path: string): Promise<ArrayBuffer> {
+  const bytes = new TextEncoder().encode(FILES[path] ?? "");
+  return delay(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 }
 
 export async function getFileBaseText(_ctx: PrContext, path: string): Promise<string> {

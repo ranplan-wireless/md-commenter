@@ -1,6 +1,13 @@
 const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 
+// Ranplan change (2026, 0.2.2): the tab's only frame is the prototype viewer, which shows a page from
+// the pull request in a srcdoc frame. A Content-Security-Policy can't stop a page from navigating its own
+// frame, so without this a prototype could send what a reviewer types to an outside address by setting
+// location.href or adding a meta refresh. frame-src 'none' stops any frame in the tab from loading a URL;
+// srcdoc frames are not affected. A srcdoc frame inherits this policy, so a prototype's own frames won't load.
+const TAB_CSP_META = `<meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`;
+
 module.exports = (_env, argv) => ({
   entry: { tab: "./src/tab.tsx" },
   output: {
@@ -31,10 +38,11 @@ module.exports = (_env, argv) => ({
       chunks: ["tab"],
       templateContent: `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MD Commenter</title></head>
+<head><meta charset="utf-8">${TAB_CSP_META}<meta name="viewport" content="width=device-width, initial-scale=1"><title>MD Commenter</title></head>
 <body><div id="root"></div></body>
 </html>`
     })
   ],
   performance: { hints: false }
 });
+module.exports.TAB_CSP_META = TAB_CSP_META;

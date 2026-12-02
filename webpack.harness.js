@@ -2,7 +2,8 @@
 const path = require("path");
 const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
-const base = require("./webpack.config.js")({}, { mode: "development" });
+const config = require("./webpack.config.js");
+const base = config({}, { mode: "development" });
 
 module.exports = {
   ...base,
@@ -19,7 +20,7 @@ module.exports = {
     new webpack.NormalModuleReplacementPlugin(/services[\\/]adoClient$/, path.resolve(__dirname, "dev/mockAdoClient.ts")),
     new HtmlWebpackPlugin({
       filename: "index.html",
-      templateContent: `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>MD Commenter (harness)</title></head><body><div id="root"></div></body></html>`
+      templateContent: `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">${config.TAB_CSP_META}<title>MD Commenter (harness)</title></head><body><div id="root"></div></body></html>`
     })
   ]
 };

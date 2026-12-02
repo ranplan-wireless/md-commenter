@@ -92,7 +92,7 @@ const en = {
   prototypeLoading: "Loading the prototype…",
   prototypeFailed: "Could not load the prototype: {message}",
   prototypeNote:
-    "Running a page from this pull request. It can't reach Azure DevOps or the network. To comment, close it and comment on the line that links it.",
+    "Running a page from this pull request. It can't read Azure DevOps or your sign-in. Don't type passwords or real data into it. To comment, close it and comment on the line that links it.",
   prototypeMissing: "Not loaded: {files}",
   prototypeRestart: "Restart",
   prototypeBack: "Back to the first page"
@@ -178,7 +178,7 @@ const es: typeof en = {
   prototypeLoading: "Cargando el prototipo…",
   prototypeFailed: "No se pudo cargar el prototipo: {message}",
   prototypeNote:
-    "Se está ejecutando una página de este Pull Request. No puede acceder a Azure DevOps ni a la red. Para comentar, ciérrala y comenta en la línea que la enlaza.",
+    "Se está ejecutando una página de este Pull Request. No puede leer Azure DevOps ni tu sesión. No escribas contraseñas ni datos reales en ella. Para comentar, ciérrala y comenta en la línea que la enlaza.",
   prototypeMissing: "No cargado: {files}",
   prototypeRestart: "Reiniciar",
   prototypeBack: "Volver a la primera página"

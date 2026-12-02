@@ -60,8 +60,14 @@ Asked for by the PMs who review design documents with this tab.
       latest push and inlined into one document.
     - It runs in an `<iframe sandbox="allow-scripts allow-modals">` without `allow-same-origin`, so
       its scripts cannot reach the tab, Azure DevOps or the reviewer's sign-in. An injected
-      Content-Security-Policy (`default-src 'none'`) blocks every network request, so outside
-      scripts, fonts and pictures don't load and the page can't send data anywhere.
+      Content-Security-Policy (`default-src 'none'`) blocks the page's own requests: fetches and
+      outside scripts, styles, fonts and pictures don't load.
+    - The tab page itself has `frame-src 'none'` (`webpack.config.js`), so the prototype can't
+      navigate its frame to an outside address (by `location.href` or a meta refresh) to send out
+      what a reviewer types. A DNS lookup (`<link rel="dns-prefetch">`) can still leave the page, so
+      the viewer's note says the page can't read Azure DevOps or the sign-in, and asks reviewers not
+      to type passwords or real data into it. A prototype's own frames don't load (found in review of
+      PR #4).
     - Links between pages of the prototype work: the viewer opens the linked page. Missing files are
       listed above the page. Limits: 60 files and 8 MB per page.
     - Comments can't attach to a point inside the running page; reviewers comment on the line that

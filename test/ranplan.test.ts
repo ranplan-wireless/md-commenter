@@ -242,6 +242,14 @@ test("the viewer's frame may run scripts but has no same-origin access, and trus
   assert.doesNotMatch(viewer, /allow-same-origin|allow-top-navigation|allow-popups/);
   assert.match(viewer, /e\.source !== frameRef\.current\?\.contentWindow/);
 });
+test("the tab page stops frames loading any URL, so a prototype can't navigate its frame to send data out", () => {
+  const config = src("webpack.config.js");
+  const meta = `<meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`;
+  assert.ok(config.includes(meta), "TAB_CSP_META must be the frame-src 'none' policy");
+  assert.match(config, /<head><meta charset="utf-8">\$\{TAB_CSP_META\}/, "the tab template must carry TAB_CSP_META");
+  assert.match(src("webpack.harness.js"), /\$\{config\.TAB_CSP_META\}/);
+  assert.doesNotMatch(src("src/i18n.ts"), /reach Azure DevOps or the network|ni a la red/);
+});
 test("pictures get a zoom button that opens them full size", () => {
   assert.match(src("src/components/MarkdownPreview.tsx"), /mdr-zoom/);
   assert.match(src("src/components/App.tsx"), /<Lightbox /);
